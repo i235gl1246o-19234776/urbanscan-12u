@@ -1,7 +1,15 @@
 import struct
+import tempfile
 import unittest
+from pathlib import Path
 
-from urbanscan_gs.image import ImageAssembler, compare_pgm, decode_image_packet, save_pgm
+from urbanscan_gs.image import (
+    ImageAssembler,
+    compare_pgm,
+    decode_image_packet,
+    read_pgm,
+    save_pgm,
+)
 from urbanscan_gs.protocol import Frame, FrameType, crc16_ccitt, decode_frames, encode_frame
 from urbanscan_gs.telemetry import TELEMETRY, decode_telemetry
 
@@ -53,9 +61,6 @@ class TelemetryTests(unittest.TestCase):
 
 class ImageTests(unittest.TestCase):
     def test_assembly_and_pgm_roundtrip(self, tmp_path=None):
-        import tempfile
-        from pathlib import Path
-
         width, height = 8, 4
         pixels = bytes(range(width * height))
         assembler = ImageAssembler()
@@ -80,6 +85,14 @@ class ImageTests(unittest.TestCase):
             self.assertTrue(same)
             self.assertEqual(diff, 0)
             self.assertEqual(total, width * height)
+
+    def test_read_pgm_handles_crlf_header(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "crlf.pgm"
+            path.write_bytes(b"P5\r\n2 1\r\n255\r\n" + bytes([10, 7]))
+            width, height, pixels = read_pgm(path)
+        self.assertEqual((width, height), (2, 1))
+        self.assertEqual(pixels, bytes([10, 7]))
 
 
 if __name__ == "__main__":

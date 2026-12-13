@@ -208,6 +208,16 @@ class IoTests(unittest.TestCase):
                     self.assertLessEqual(abs(restored[y][x] - pair.post[y][x]), 1.0 / 255.0)
             self.assertTrue(mask_path.exists())
 
+    def test_read_pgm_handles_crlf_header(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "crlf.pgm"
+            path.write_bytes(b"P5\r\n2 1\r\n255\r\n" + bytes([10, 7]))
+            image = read_pgm(path)
+        self.assertEqual(len(image), 1)
+        self.assertEqual(len(image[0]), 2)
+        self.assertAlmostEqual(image[0][0], 10.0 / 255.0, places=6)
+        self.assertAlmostEqual(image[0][1], 7.0 / 255.0, places=6)
+
     def test_png_writer_produces_valid_signature(self):
         pair = make_pair(9, size=16)
         mask = [[0] * 16 for _ in range(16)]

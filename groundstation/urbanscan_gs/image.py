@@ -92,6 +92,8 @@ def read_pgm(path: Path) -> tuple[int, int, bytes]:
             index += 1
         tokens.append(data[start:index])
     index += 1
+    if data[index - 1:index] == b"\r" and data[index:index + 1] == b"\n":
+        index += 1
     width, height, maxval = (int(token) for token in tokens)
     if maxval != 255:
         raise ValueError("only 8-bit PGM is supported")
