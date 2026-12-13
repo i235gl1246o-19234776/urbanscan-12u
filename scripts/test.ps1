@@ -1,0 +1,34 @@
+$ErrorActionPreference = "Stop"
+
+$root = Split-Path -Parent $PSScriptRoot
+Set-Location $root
+
+& "$PSScriptRoot\build.ps1"
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+Write-Host "`nRunning firmware tests..."
+& "$root\build\tests.exe"
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+Write-Host "`nRunning flight simulation..."
+& "$root\build\simulator.exe"
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+$env:PYTHONPATH = "$root\analysis;$root\groundstation"
+
+Write-Host "`nRunning Python tests..."
+& python -m unittest discover -s analysis/tests
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+& python -m unittest discover -s groundstation/tests
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+Write-Host "`nDecoding the simulated downlink..."
+& python -m urbanscan_gs.cli decode --input build/radio.bin --out-dir build/gs --compare build/source_image.pgm
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+Write-Host "`nGenerating the engineering report..."
+& python -m urbanscan_analysis.cli report
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+Write-Host "`nAll checks passed."
+exit 0
