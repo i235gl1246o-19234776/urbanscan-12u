@@ -14,12 +14,14 @@ Write-Host "`nRunning flight simulation..."
 & "$root\build\simulator.exe"
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-$env:PYTHONPATH = "$root\analysis;$root\groundstation"
+$env:PYTHONPATH = "$root\analysis;$root\groundstation;$root\ml"
 
 Write-Host "`nRunning Python tests..."
 & python -m unittest discover -s analysis/tests
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 & python -m unittest discover -s groundstation/tests
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+& python -m unittest discover -s ml/tests
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 Write-Host "`nDecoding the simulated downlink..."
@@ -28,6 +30,10 @@ if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 Write-Host "`nGenerating the engineering report..."
 & python -m urbanscan_analysis.cli report
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+Write-Host "`nTraining the change-detection model..."
+& python -m urbanscan_ml.cli demo --out-dir build/ml/demo
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 Write-Host "`nAll checks passed."
