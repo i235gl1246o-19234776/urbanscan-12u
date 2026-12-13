@@ -17,7 +17,7 @@ python -m urbanscan_gs.cli decode --input build/radio.bin --out-dir build/gs --c
 frames: 1329  {'TELEMETRY': 1200, 'IMAGE': 129}
 telemetry: 1200 packets, 1..5996 s, modes ['BOOT', 'DOWNLINK', 'FAULT', 'NOMINAL', 'PAYLOAD', 'SAFE']
 power: SOC 83.0..100.0 %, T 15.0..85.0 C
-error flags seen: ['ADCS', 'OVERTEMP']
+error flags seen: ['OVERTEMP']
 images: 3 -> build\gs
 image check: MATCH (0/4096 pixels differ)
 ```

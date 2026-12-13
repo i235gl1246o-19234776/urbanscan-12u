@@ -72,7 +72,7 @@ public:
     }
 
 private:
-    urbanscan::Vec3 attitude_{12.0, -7.0, 4.0};
+    urbanscan::Vec3 attitude_{2.0, -1.0, 1.0};
     urbanscan::Vec3 rates_{0.0, 0.0, 0.0};
     urbanscan::Vec3 target_{0.0, 0.0, 0.0};
 };
