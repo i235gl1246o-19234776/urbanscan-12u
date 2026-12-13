@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <filesystem>
 #include <fstream>
 #include <iomanip>
 #include <iostream>
@@ -106,25 +107,51 @@ private:
     std::size_t image_frames_ = 0;
 };
 
-void write_pgm(const std::string& path, const std::vector<uint8_t>& image) {
+void write_pgm(const std::string& path, const std::vector<uint8_t>& image, uint16_t width, uint16_t height) {
     std::ofstream out(path, std::ios::binary);
-    out << "P5\n64 64\n255\n";
+    out << "P5\n" << width << " " << height << "\n255\n";
     out.write(reinterpret_cast<const char*>(image.data()), static_cast<std::streamsize>(image.size()));
 }
 
 }  // namespace
 
-int main() {
+int main(int argc, char** argv) {
     using namespace urbanscan;
+
+    std::string frame_path;
+    std::string out_dir = "build";
+    for (int i = 1; i < argc; ++i) {
+        const std::string arg = argv[i];
+        if (arg == "--frame" && i + 1 < argc) {
+            frame_path = argv[++i];
+        } else if (arg == "--out-dir" && i + 1 < argc) {
+            out_dir = argv[++i];
+        } else {
+            std::cerr << "unknown argument: " << arg << "\n"
+                      << "usage: simulator [--frame frame.pgm] [--out-dir build]\n";
+            return 2;
+        }
+    }
+    std::filesystem::create_directories(out_dir);
 
     SimClock clock;
     SimPowerHal power_hal(clock);
     SimAdcsHal adcs_hal;
     MemoryRadio radio;
     PayloadController payload;
+    if (!frame_path.empty()) {
+        if (!payload.load_pgm(frame_path)) {
+            std::cerr << "failed to load PGM frame: " << frame_path << "\n";
+            return 3;
+        }
+        std::cout << "loaded frame: " << frame_path << " ("
+                  << payload.width() << "x" << payload.height() << ")\n";
+    } else {
+        std::cout << "using synthetic 64x64 frame\n";
+    }
     FlightComputer flight_computer(clock, power_hal, adcs_hal, radio, payload);
 
-    std::ofstream telemetry_csv("build/telemetry.csv");
+    std::ofstream telemetry_csv(out_dir + "/telemetry.csv");
     telemetry_csv << "time_s,mode,battery_v,soc_pct,solar_w,load_w,temp_c,"
                      "att_x,att_y,att_z,rate_x,rate_y,rate_z,payload_on,"
                      "payload_frames,downlink_packets,error_flags\n";
@@ -163,17 +190,19 @@ int main() {
         }
     }
 
-    std::ofstream radio_out("build/radio.bin", std::ios::binary);
+    std::ofstream radio_out(out_dir + "/radio.bin", std::ios::binary);
     const auto& bytes = radio.bytes();
     radio_out.write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
 
     // The last captured image is the one to compare on the ground.
-    write_pgm("build/source_image.pgm", payload.image());
+    write_pgm(out_dir + "/source_image.pgm", payload.image(), payload.width(), payload.height());
 
     const auto& tm = flight_computer.telemetry();
-    std::ofstream summary("build/summary.json");
+    std::ofstream summary(out_dir + "/summary.json");
     summary << "{\n"
             << "  \"duration_s\": " << kDurationS << ",\n"
+            << "  \"frame_width\": " << payload.width() << ",\n"
+            << "  \"frame_height\": " << payload.height() << ",\n"
             << "  \"radio_frames\": " << radio.frames() << ",\n"
             << "  \"telemetry_frames\": " << radio.telemetry_frames() << ",\n"
             << "  \"image_frames\": " << radio.image_frames() << ",\n"
@@ -186,12 +215,14 @@ int main() {
 
     std::cout << "Urbanscan-12U firmware simulation complete\n"
               << "  duration:        " << kDurationS << " s\n"
+              << "  frame:           " << payload.width() << "x" << payload.height() << "\n"
               << "  radio frames:    " << radio.frames() << "\n"
               << "  telemetry:       " << radio.telemetry_frames() << "\n"
               << "  image packets:   " << radio.image_frames() << "\n"
               << "  radio bytes:     " << bytes.size() << "\n"
               << "  final mode:      " << mode_name(tm.mode) << "\n"
               << "  final SOC:       " << tm.soc_pct << " %\n"
-              << "  output:          build/telemetry.csv, build/radio.bin, build/source_image.pgm\n";
+              << "  output:          " << out_dir << "/telemetry.csv, "
+              << out_dir << "/radio.bin, " << out_dir << "/source_image.pgm\n";
     return 0;
 }

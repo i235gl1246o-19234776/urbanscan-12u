@@ -1,5 +1,7 @@
 #include <cmath>
 #include <cstdint>
+#include <filesystem>
+#include <fstream>
 #include <iostream>
 #include <string>
 #include <vector>
@@ -148,6 +150,59 @@ void test_payload() {
     CHECK(payload.image().size() == 64 * 64);
 }
 
+void write_pgm_file(const std::string& path, const std::string& header,
+                    const std::vector<uint8_t>& pixels) {
+    std::ofstream out(path, std::ios::binary);
+    out << header;
+    out.write(reinterpret_cast<const char*>(pixels.data()),
+              static_cast<std::streamsize>(pixels.size()));
+}
+
+void test_pgm_loader() {
+    std::filesystem::create_directories("build");
+    const std::string path = "build/test_frame.pgm";
+
+    // Binary PGM with an LF header.
+    write_pgm_file(path, "P5\n3 2\n255\n", {0, 50, 100, 150, 200, 255});
+    urbanscan::PayloadController payload;
+    CHECK(payload.load_pgm(path));
+    CHECK(payload.width() == 3);
+    CHECK(payload.height() == 2);
+    CHECK(payload.image().size() == 6);
+    CHECK(payload.image()[5] == 255);
+    CHECK(payload.start_capture(9));
+
+    urbanscan::ImageChunk chunk;
+    CHECK(payload.next_chunk(chunk));
+    CHECK(chunk.frame_id == 9);
+    CHECK(chunk.width == 3);
+    CHECK(chunk.height == 2);
+    CHECK(chunk.data.size() == 6);
+    CHECK(!payload.next_chunk(chunk));
+
+    // The whitespace after maxval belongs to the header: a first pixel equal
+    // to '\n' (10) must survive, otherwise the image shifts by one byte.
+    write_pgm_file(path, "P5\n2 1\n255\n", {10, 7});
+    CHECK(payload.load_pgm(path));
+    CHECK(payload.image()[0] == 10);
+    CHECK(payload.image()[1] == 7);
+
+    // CRLF header: both '\r' and '\n' are header separators.
+    write_pgm_file(path, "P5\r\n2 1\r\n255\r\n", {1, 2});
+    CHECK(payload.load_pgm(path));
+    CHECK(payload.image()[0] == 1);
+    CHECK(payload.image()[1] == 2);
+
+    // Wrong magic and truncated payloads are rejected.
+    write_pgm_file(path, "P6\n2 1\n255\n", {1, 2});
+    CHECK(!payload.load_pgm(path));
+    write_pgm_file(path, "P5\n4 4\n255\n", {1, 2, 3});
+    CHECK(!payload.load_pgm(path));
+
+    CHECK(!payload.load_pgm("build/does_not_exist.pgm"));
+    std::filesystem::remove(path);
+}
+
 void test_flight_computer() {
     MockClock clock;
     MockPowerHal power;
@@ -200,6 +255,7 @@ int main() {
     test_frame();
     test_power();
     test_payload();
+    test_pgm_loader();
     test_flight_computer();
 
     if (failures == 0) {

@@ -101,24 +101,27 @@ void FlightComputer::update_adcs(double dt_s) {
 }
 
 void FlightComputer::service_payload() {
-    ImageChunk chunk;
-    if (!payload_.next_chunk(chunk)) {
-        return;
-    }
+    constexpr int kChunksPerTick = 4;
+    for (int i = 0; i < kChunksPerTick && payload_.busy(); ++i) {
+        ImageChunk chunk;
+        if (!payload_.next_chunk(chunk)) {
+            return;
+        }
 
-    Frame frame;
-    frame.type = FrameType::Image;
-    frame.sequence = static_cast<uint16_t>(downlink_packets_ & 0xFFFF);
-    frame.timestamp_ms = clock_.now_ms();
-    frame.payload = chunk.serialize();
+        Frame frame;
+        frame.type = FrameType::Image;
+        frame.sequence = static_cast<uint16_t>(downlink_packets_ & 0xFFFF);
+        frame.timestamp_ms = clock_.now_ms();
+        frame.payload = chunk.serialize();
 
-    if (!radio_.send(frame)) {
-        raise(ERR_RADIO);
-        enter(Mode::Fault);
-        return;
+        if (!radio_.send(frame)) {
+            raise(ERR_RADIO);
+            enter(Mode::Fault);
+            return;
+        }
+        ++downlink_packets_;
+        ++payload_frames_;
     }
-    ++downlink_packets_;
-    ++payload_frames_;
 }
 
 void FlightComputer::send_telemetry() {
