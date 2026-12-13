@@ -20,7 +20,7 @@ X-band 60 Мбит/с.
 | CAD | Параметрическая модель 12U в OpenSCAD |
 | Реальный кадр | Загрузка PGM 128×128 в ПН, pixel-exact после декодирования |
 | Поиск изменений застройки | Siamese U-Net: сравнение разновременных снимков, IoU 1,0 на синтетике |
-| Тесты | C++ unit-тесты + 35 Python-тестов + CI |
+| Тесты | C++ unit-тесты + 36 Python-тестов + CI |
 
 ## Быстрый старт
 
@@ -51,6 +51,9 @@ powershell -ExecutionPolicy Bypass -File scripts\build.ps1
 ```powershell
 .\build\simulator.exe --frame assets\frame.pgm --out-dir build\frame
 ```
+
+Визуальное сравнение «эталон / принято / разница» — `scripts\run_real_frame.ps1`
+(раздел [«Реальный кадр»](#реальный-кадр-опционально)).
 
 ### Только наземная станция
 

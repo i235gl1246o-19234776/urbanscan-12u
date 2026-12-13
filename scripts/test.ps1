@@ -28,6 +28,12 @@ Write-Host "`nDecoding the simulated downlink..."
 & python -m urbanscan_gs.cli decode --input build/radio.bin --out-dir build/gs --compare build/source_image.pgm
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
+Write-Host "`nDecoding a real 128x128 frame..."
+& "$root\build\simulator.exe" --frame "$root\assets\frame.pgm" --out-dir "$root\build\frame"
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+& python -m urbanscan_gs.cli decode --input build/frame/radio.bin --out-dir build/frame/gs --compare build/frame/source_image.pgm
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
 Write-Host "`nGenerating the engineering report..."
 & python -m urbanscan_analysis.cli report
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
