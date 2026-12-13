@@ -75,6 +75,8 @@ python -m urbanscan_analysis.cli report
 
 Подробный отчёт: [`docs/calculations.md`](docs/calculations.md).
 
+Декодированный снимок из симулятора: [`docs/decoded_image.png`](docs/decoded_image.png).
+
 ## Структура
 
 ```text
